@@ -1,228 +1,441 @@
-local WindUI=loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
-local P=game:GetService("Players") local RS=game:GetService("ReplicatedStorage")
-local RUN=game:GetService("RunService")
-local pl=P.LocalPlayer local ch=pl.Character or pl.CharacterAdded:Wait()
-local hrp=ch:WaitForChild("HumanoidRootPart") local hum=ch:WaitForChild("Humanoid")
-local R=RS:WaitForChild("Remotes") local CF=R:WaitForChild("CommF_")
-local N=RS:WaitForChild("Modules"):WaitForChild("Net")
-local RA=N:WaitForChild("RE/RegisterAttack") local RH=N:WaitForChild("RE/RegisterHit")
+-- ============================================================
+-- Dateko Hub | Obsidian UI (deividcomsono) - 2.5s FIX + PAUSA
+-- ============================================================
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
 
-local AR,SR,ACD=60,800,0.05
-local S1,S2,SPD=5,20,150
-local FH,QH,MCI,KT=10,1,2.0,30
-local PROG_TIMEOUT=120
-local NOENEMY_TIMEOUT=90
-local ka,af=false,false
-local curQuest=nil
+local P=game:GetService("Players")
+local R=game:GetService("ReplicatedStorage")
+local LP=P.LocalPlayer
 
-local Q={
-{1,9,"Bandit","BanditQuest1",1,CFrame.new(1053.52,14.69,1556.72),CFrame.new(1038,41,1576)},
-{10,14,"Monkey","JungleQuest",1,CFrame.new(-1601.9,36.8,153.4),CFrame.new(-1448,50,63)},
-{15,29,"Gorilla","JungleQuest",2,CFrame.new(-1601.9,36.8,153.4),CFrame.new(-1136,40,-520)},
-{30,39,"Pirate","BuggyQuest1",1,CFrame.new(-1140.17,4.75,3827.40),CFrame.new(-1201.08,40.62,3857.59)},
-{40,59,"Brute","BuggyQuest1",2,CFrame.new(-1140.17,4.75,3827.40),CFrame.new(-1387.53,24.59,4100.95)},
-{60,74,"Desert Bandit","DesertQuest",1,CFrame.new(894.2,5.9,1451.7),CFrame.new(928,5,1477)},
-{75,89,"Desert Officer","DesertQuest",2,CFrame.new(894.2,5.9,1451.7),CFrame.new(1101,5,1395)},
-{90,104,"Snow Bandit","SnowQuest",1,CFrame.new(1384.3,87.1,-1298.1),CFrame.new(1248,87,-1387)},
-{105,119,"Snowman","SnowQuest",2,CFrame.new(1384.3,87.1,-1298.1),CFrame.new(1160,87,-1440)},
-{120,149,"Marine","MarineQuest2",1,CFrame.new(-2370.8,72.1,-163.4),CFrame.new(-2240,72,-200)},
-{150,189,"Sky Bandit","SkyQuest",1,CFrame.new(-4841.3,717.8,-843.2),CFrame.new(-4700,717,-900)},
-{190,249,"Prisoner","PrisonQuest",1,CFrame.new(5310.6,22.5,475.1),CFrame.new(5400,22,500)},
-{250,299,"Gladiator","ColosseumQuest",1,CFrame.new(-1395.8,16.1,-1668.9),CFrame.new(-1450,16,-1700)}}
-
-local function LV() local o,v=pcall(function() return pl.Data.Level.Value end) return o and type(v)=="number" and v or 1 end
-local function GQ() local l=LV() for _,q in ipairs(Q) do if l>=q[1] and l<=q[2] then return{min=q[1],max=q[2],enemy=q[3],questName=q[4],questNo=q[5],qCF=q[6],spawnCF=q[7]} end end local q=Q[#Q] return{min=q[1],max=q[2],enemy=q[3],questName=q[4],questNo=q[5],qCF=q[6],spawnCF=q[7]} end
-
-local aqC,aqT=nil,0
-local function AQ() local now=tick() if aqC and now-aqT<1 then return aqC end local o,r=pcall(function() return CF:InvokeServer("getActiveQuests") end) aqC=o and r or nil aqT=now return aqC end
-local function FA(qn,qno) local r=AQ() if type(r)~="table" then return nil end for _,a in pairs(r) do if type(a)=="table" then local n=a.Quest or a.Name local no=a.QuestNo or a.Number or a.QuestId if n==qn and tonumber(no)==tonumber(qno) then return a end end end return nil end
-local function QProg(qn,qno) local a=FA(qn,qno) if not a then return nil end local p=tonumber(a.Progress or a.progress or a.Current or 0) or 0 local r=tonumber(a.Requirement or a.requirement or a.Target or 0) or 0 return p,r end
-local function IsC(qn,qno) local p,r=QProg(qn,qno) if not p or not r then return false end return r>0 and p>=r end
-
-local bp
-local function Hov() if not ch or not ch.Parent then return end if not bp or not bp.Parent or bp.Parent~=hrp then if bp then bp:Destroy() end bp=Instance.new("BodyPosition") bp.Name="KarpaHover" bp.P=12000 bp.D=700 bp.MaxForce=Vector3.new(1e7,1e7,1e7) bp.Position=hrp.Position bp.Parent=hrp end hum.PlatformStand=true end
-local function StopH() if bp then bp:Destroy() bp=nil end if hum then hum.PlatformStand=false pcall(function() hum:ChangeState(Enum.HumanoidStateType.GettingUp) end) end end
-
-local occ,nc={},nil
-local function NCstart() if nc then return end nc=RUN.Stepped:Connect(function() if not ch or not ch.Parent then return end for _,p in pairs(ch:GetDescendants()) do if p:IsA("BasePart") and p.CanCollide then if occ[p]==nil then occ[p]=p.CanCollide end p.CanCollide=false end end end) end
-local function NCstop() if nc then nc:Disconnect() nc=nil end for p,c in pairs(occ) do if p and p.Parent then p.CanCollide=c end end occ={} end
-
-local function Fly(t) Hov() if not bp then return end hum.PlatformStand=true local s=bp.Position local d=(s-t).Magnitude if d<0.5 then bp.Position=t return end local du=math.max(d/SPD,0.15) local t0=tick() while af do local a=math.min((tick()-t0)/du,1) if not bp then return end bp.Position=s:Lerp(t,a) if a>=1 then break end RUN.Heartbeat:Wait() end if bp then bp.Position=t end end
-
-local function PullNPC(q)
-    local best,bd=nil,math.huge
-    for _,o in pairs(workspace:GetDescendants()) do
-        if o:IsA("Model") and o:FindFirstChild("Humanoid") then
-            local pr=o:FindFirstChildWhichIsA("ProximityPrompt",true)
-            if pr then
-                local nh=o:FindFirstChild("HumanoidRootPart") or o:FindFirstChild("Head")
-                if nh then
-                    local d=(nh.Position-q.qCF.Position).Magnitude
-                    if d<bd then bd=d best=o end
-                end
-            end
-        end
-    end
-    if not best then return false end
-    local nh=best:FindFirstChild("HumanoidRootPart") or best:FindFirstChild("Head")
-    if nh and hrp and hrp.Parent then pcall(function() nh.CFrame=hrp.CFrame*CFrame.new(0,0,-4) end) task.wait(0.3) end
-    local pr=best:FindFirstChildWhichIsA("ProximityPrompt",true)
-    if pr then pcall(function() pr:InputHoldBegin() task.wait((pr.HoldDuration or 0)+0.4) pr:InputHoldEnd() end) task.wait(0.4) end
-    return true
+local function findRemote(parts)
+ local cur=R
+ for _,p in ipairs(parts) do cur=cur:FindFirstChild(p);if not cur then return nil end end
+ return cur
 end
 
-local function TryAccept(q)
-    local variants={
-        {q.questName,q.questNo},
-        {q.questName,tostring(q.questNo)},
-        {"BuggyQuest1",q.questNo},
-        {q.questName,nil},
-    }
-    for _,v in ipairs(variants) do
-        pcall(function()
-            if v[2] then CF:InvokeServer("StartQuest",v[1],v[2]) else CF:InvokeServer("StartQuest",v[1]) end
-        end)
-        task.wait(0.4)
-        aqC=nil
-        if FA(q.questName,q.questNo) then return true end
-    end
-    if PullNPC(q) then aqC=nil if FA(q.questName,q.questNo) then return true end end
-    return false
+local Cast=findRemote({"packages","Net","RF/FishingRod/Cast"})
+local ReelFinish=findRemote({"packages","Net","RE/Reel/Finish"})
+local ReelStart=findRemote({"packages","Net","RF/Reel/Start"})
+local ReelSpeed=findRemote({"packages","Net","RE/FishingRod/ReelAnimSpeed"})
+
+local function rnd(a,b) return a+math.random()*(b-a) end
+
+-- ==========================================
+-- CONFIGURAÇÕES (TEMPO 2.5s)
+-- ==========================================
+local CAST_MIN,CAST_MAX=0.8,1.2
+local SHAKE_MIN,SHAKE_MAX=10,15
+local REEL_DELAY=2.5  -- Tempo de clique na barra
+-- ==========================================
+
+local telOn,sel,saved=false,nil,nil
+local castOn,shakeOn,reelOn=false,false,false
+local SK="Posição Salva"
+
+local L={
+{"Madeira de Musgo",Vector3.new(392.83,134.58,250.39)},
+{"Baía de Roslit",Vector3.new(-1471.19,133.00,655.28)},
+{"Sunstone Island",Vector3.new(-925.16,134.04,-1125.12)},
+{"Altar do Guardião",Vector3.new(18.84,153.09,-1019.27)},
+{"Pântano de Mushgrove",Vector3.new(2550.11,132.58,-856.15)},
+{"Vertigem",Vector3.new(-106.97,-731.91,1208.69)},
+{"The Deeps",Vector3.new(941.78,-714.97,1266.91)},
+{"Coral Bastion",Vector3.new(2460.42,-1096.09,749.26)},
+{"Ruínas Colapsadas",Vector3.new(3134.37,-1101.95,1601.48)},
+{"Ruínas Coroadas",Vector3.new(3121.54,-1126.79,2040.72)},
+{"Música Subterrâneo",Vector3.new(2030.14,-644.93,2469.19)},
+{"Calm Zone",Vector3.new(-4371.92,-11176.09,3708.25)},
+{"Toxic Grove",Vector3.new(-2700.14,-311.82,-2287.74)},
+{"Living Garden",Vector3.new(-2477.22,-317.67,-2873.75)},
+{"Skycrest",Vector3.new(2753.76,1619.81,838.99)},
+{"Ancient Island",Vector3.new(5977.33,199.50,328.27)},
+}
+
+local areaNames = {}
+for _,v in ipairs(L) do table.insert(areaNames, v[1]) end
+table.insert(areaNames, SK)
+
+local function tp(p)
+ local c=LP.Character;if not c then return end
+ local h=c:FindFirstChildOfClass("Humanoid")
+ if h and h.SeatPart then h.Sit=false;task.wait(.1) end
+ local r=c:FindFirstChild("HumanoidRootPart")
+ if r then r.CFrame=CFrame.new(p+Vector3.new(0,5,0));task.wait(.2) end
 end
 
-local function Comp(q) pcall(function() CF:InvokeServer("CompleteQuest") end) aqC=nil task.wait(0.8) end
-
-local MN={"Combat","Black Leg","Electro","Fishman Karate","Superhuman","Death Step","Sharkman Karate","Dragon Talon","Godhuman","Sanguine Art","Electric Claw","Dragons Breath"}
-local function IsM(n) for _,v in ipairs(MN) do if n:find(v) then return true end end end
-local function hasMelee() if not ch then return false end for _,t in pairs(ch:GetChildren()) do if t:IsA("Tool") and IsM(t.Name) then return true end end return false end
-local function FM() for _,t in pairs(pl.Backpack:GetChildren()) do if t:IsA("Tool") and IsM(t.Name) then return t end end for _,t in pairs(pl.Backpack:GetChildren()) do if t:IsA("Tool") and not t.Name:find("Fruit") and not t.Name:find("Sword") and not t.Name:find("Gun") and not t.Name:find("Accessory") and not t.Name:find("Cursed") then return t end end end
-local function EM() if not ch then return end if hasMelee() then hum.PlatformStand=true return true end local t=FM() if not t then return false end for i=1,3 do pcall(function() hum:EquipTool(t) end) task.wait(0.25) local e=t:FindFirstChild("EquipEvent") if not e then local eq=ch:FindFirstChild(t.Name) if eq then e=eq:FindFirstChild("EquipEvent") end end if e then pcall(function() e:FireServer() end) task.wait(0.2) if t.Parent==ch then hum.PlatformStand=true return true end end task.wait(0.2) end return false end
-
-local function NM(modelName,target) if target=="" then return true end local tl=target:lower() local mn=modelName:lower() mn=mn:gsub("%s*%[%s*lv%.?%s*%d+%s*%]","") mn=mn:gsub("%s*%(%s*lv%.?%s*%d+%s*%)","") mn=mn:gsub("%s*[-_]%s*lv%.?%s*%d+$","") mn=mn:gsub("%s+lv%.?%s*%d+$","") mn=mn:gsub("^%s+",""):gsub("%s+$","") return mn==tl end
-
-local function NE(n,d) d=d or AR if not hrp or not hrp.Parent then return end local ps={} local ef=workspace:FindFirstChild("Enemies") local nf=workspace:FindFirstChild("NPCs") if ef then table.insert(ps,ef) end if nf then table.insert(ps,nf) end if #ps==0 then table.insert(ps,workspace) end local nr,s=nil,d for _,p in ipairs(ps) do for _,e in pairs(p:GetChildren()) do if e:IsA("Model") and NM(e.Name,n) and e~=ch and not P:GetPlayerFromCharacter(e) then local h=e:FindFirstChild("HumanoidRootPart") local hu=e:FindFirstChild("Humanoid") if h and hu and hu.Health>0 then local dd=(hrp.Position-h.Position).Magnitude if dd<s then s=dd nr=h end end end end end return nr end
-
-local lastDbg=0
-local function Dbg(n)
-    if tick()-lastDbg<30 then return end lastDbg=tick()
-    local ef=workspace:FindFirstChild("Enemies") local names={}
-    if ef then for _,e in pairs(ef:GetChildren()) do if e:IsA("Model") and e:FindFirstChild("Humanoid") and e.Humanoid.Health>0 then table.insert(names,e.Name) end end end
-    local r=AQ() local qs={}
-    if type(r)=="table" then for _,a in pairs(r) do if type(a)=="table" then table.insert(qs,tostring(a.Quest or a.Name).."#"..tostring(a.QuestNo or a.Number)) end end end
-    warn("[Karpa Debug] Procurando '"..n.."'. Inimigos: "..(#names>0 and table.concat(names,", ") or "NENHUM").." | Quests ativas: "..(#qs>0 and table.concat(qs,", ") or "NENHUMA"))
+local function go(o)
+ if not o or o=="" then return end
+ if o==SK then if saved then tp(saved) end;return end
+ for _,v in ipairs(L) do if v[1]==o then tp(v[2]);return end end
 end
 
-local lastAtk=0
-local function Atk(t) if not t or not t.Parent then return end local now=tick() if now-lastAtk<ACD*0.9 then return end lastAtk=now pcall(function() RA:FireServer(math.random(S1,S2)) RH:FireServer(t,{},nil,tostring(math.random(100000,999999))) end) end
+local rodCache=nil
+local function getRod()
+ if rodCache and rodCache.Parent then return rodCache end
+ rodCache=nil
+ local c=LP.Character;local b=LP:FindFirstChild("Backpack")
+ if c then for _,t in ipairs(c:GetChildren()) do if t:IsA("Tool") and t.Name:lower():find("rod") then rodCache=t;return t end end end
+ if b then for _,t in ipairs(b:GetChildren()) do if t:IsA("Tool") and t.Name:lower():find("rod") then rodCache=t;return t end end end
+end
 
-task.spawn(function() while true do task.wait(ACD) if ka then local t=NE("",AR) if t then Atk(t) end end end end)
+local function equip(r)
+ local c=LP.Character;if not c then return false end
+ if r.Parent==c then return true end
+ local h=c:FindFirstChildOfClass("Humanoid");if not h then return false end
+ pcall(function() h:EquipTool(r) end)
+ local t=0;while r.Parent~=c and t<.15 do task.wait(.02);t=t+.02 end
+ return r.Parent==c
+end
 
-task.spawn(function() while true do task.wait(1) if af and ch and ch.Parent and hum and hum.Parent then if not bp or not bp.Parent or bp.Parent~=hrp then pcall(Hov) end hum.PlatformStand=true end end end)
+local function cast()
+ local c=LP.Character;if not c then return end
+ local r=rodCache;if not r or r.Parent~=c then return end
+ if Cast then pcall(function()
+  if Cast:IsA("RemoteEvent") then Cast:FireServer(100,1)
+  elseif Cast:IsA("RemoteFunction") then Cast:InvokeServer(100,true) end
+ end) end
+end
+
+local function castLoop()
+ while castOn do
+  local r=getRod()
+  if r and equip(r) then
+   task.wait(rnd(0.1,0.2))
+   cast()
+  end
+  task.wait(rnd(CAST_MIN,CAST_MAX))
+ end
+end
+
+-- ============================================================
+-- MIRA DO SHAKE
+-- ============================================================
+local function isShakeButton(d)
+ if not d:IsA("GuiButton") then return false end
+ local cur=d
+ for _=1,8 do
+  if not cur then break end
+  local n=cur.Name:lower()
+  if n:find("shake") or n:find("whiteflash") then return true end
+  cur=cur.Parent
+ end
+ for _,c in ipairs(d:GetDescendants()) do
+  if c:IsA("TextLabel") and string.upper(c.Text):find("SACUDIR") then return true end
+ end
+ return false
+end
+
+local shakeBtns={}
+local function addIfShake(d)
+ if isShakeButton(d) then
+  for _,x in ipairs(shakeBtns) do if x==d then return end end
+  table.insert(shakeBtns,d)
+ end
+end
+local function removeIfShake(d)
+ for i,b in ipairs(shakeBtns) do if b==d then table.remove(shakeBtns,i);return end end
+end
+
+local function hookRoot(root)
+ if not root then return end
+ root.DescendantAdded:Connect(addIfShake)
+ root.DescendantRemoving:Connect(removeIfShake)
+ for _,d in ipairs(root:GetDescendants()) do addIfShake(d) end
+end
+
+hookRoot(LP:FindFirstChild("PlayerGui"))
+pcall(function() hookRoot(game:GetService("CoreGui")) end)
 
 task.spawn(function()
-    while true do
-        task.wait(1)
-        if not af then curQuest=nil continue end
-        if not ch or not hum or hum.Health<=0 then task.wait(2) continue end
-        Hov()
-        local q=GQ() if not q then task.wait(2) continue end
-        local qk=q.questName..":"..q.questNo
-        if curQuest and curQuest.key~=qk then curQuest=nil end
-        local npcPos=q.qCF.Position+Vector3.new(0,QH,0)
-
-        if not curQuest then
-            if not FA(q.questName,q.questNo) then
-                Fly(npcPos)
-                local ok=TryAccept(q)
-                WindUI:Notify({Title="Quest",Content=(ok and "Aceita: " or "Tentando: ")..q.questName,Duration=2,Icon="check"})
-                task.wait(0.8)
-            end
-            curQuest={key=qk,questName=q.questName,questNo=q.questNo,lastProg=-1,lastProgTime=tick()}
-            if q.spawnCF and not NE(q.enemy,SR) then Fly(q.spawnCF.Position+Vector3.new(0,FH,0)) end
-        end
-
-        if IsC(q.questName,q.questNo) then
-            Fly(npcPos) Comp(q)
-            WindUI:Notify({Title="Quest",Content="Completa: "..q.questName,Duration=2,Icon="check"})
-            curQuest=nil task.wait(1.5) continue
-        end
-
-        EM()
-        local sl=LV() local lm=tick() local noEnemyStart=nil
-
-        while af do
-            if not ch or not hum or hum.Health<=0 then break end
-            if LV()~=sl then break end
-            local p,r=QProg(q.questName,q.questNo)
-            if p and r then
-                if p~=curQuest.lastProg then curQuest.lastProg=p curQuest.lastProgTime=tick() end
-                if r>0 and p>=r then break end
-            else
-                if tick()-curQuest.lastProgTime>PROG_TIMEOUT then curQuest=nil break end
-            end
-            if tick()-lm>=MCI then if not hasMelee() then EM() end lm=tick() end
-            local t=NE(q.enemy,SR)
-            if not t then
-                Dbg(q.enemy)
-                if not noEnemyStart then noEnemyStart=tick() end
-                if tick()-noEnemyStart>NOENEMY_TIMEOUT and q.spawnCF then Fly(q.spawnCF.Position+Vector3.new(0,FH,0)) noEnemyStart=tick() end
-                task.wait(2) continue
-            end
-            noEnemyStart=nil
-            Fly(t.Position+Vector3.new(0,FH,0))
-            local hu=t.Parent and t.Parent:FindFirstChild("Humanoid")
-            local ks=tick()
-            while af and hu and hu.Parent and hu.Health>0 do
-                if not ch or not hum or hum.Health<=0 then break end
-                if tick()-ks>KT then break end
-                if bp and t and t.Parent then bp.Position=t.Position+Vector3.new(0,FH,0) end
-                if tick()-lm>=MCI then if not hasMelee() then EM() end lm=tick() end
-                Atk(t) task.wait(ACD)
-            end
-            task.wait(0.1)
-        end
-        task.wait(0.5)
-    end
+ while true do
+  task.wait(0.5)
+  if #shakeBtns==0 then
+   local pg=LP:FindFirstChild("PlayerGui")
+   if pg then for _,d in ipairs(pg:GetDescendants()) do addIfShake(d) end end
+  end
+ end
 end)
 
--- ================= WINDUI =================
-local Window=WindUI:CreateWindow({
-    Title="Karpa Hub",
-    Author="op",
-    Folder="KarpaHub",
-    Size=UDim2.fromOffset(560,440),
-    Transparent=true,
-    Theme="Dark",
-    User={Enabled=true,Callback=function() end},
+local function getBestShake()
+ for i=#shakeBtns,1,-1 do
+  local b=shakeBtns[i]
+  if not b.Parent then
+   table.remove(shakeBtns,i)
+  elseif b.Visible and b.AbsoluteSize.X>20 and b.AbsoluteSize.Y>20 then
+   return b
+  end
+ end
+ return nil
+end
+
+-- ============================================================
+-- CLIQUE (VIM)
+-- ============================================================
+local vok,vim=pcall(function() return game:GetService("VirtualInputManager") end)
+vim=vok and vim or nil
+
+local function doClick(btn)
+ if typeof(getconnections) == "function" then
+  for _, sigName in ipairs({"MouseButton1Click", "Activated", "InputBegan", "TouchTap"}) do
+   local sig = btn[sigName]
+   if sig then
+    local ok, conns = pcall(getconnections, sig)
+    if ok and conns then
+     local fired = false
+     for _, c in ipairs(conns) do pcall(function() c:Fire() end); fired = true end
+     if fired then return end
+    end
+   end
+  end
+ end
+ if vim then
+  local jitterX = math.random(-5, 5)
+  local jitterY = math.random(-5, 5)
+  local cx = (btn.AbsolutePosition.X + (btn.AbsoluteSize.X / 2)) + jitterX
+  local cy = (btn.AbsolutePosition.Y + (btn.AbsoluteSize.Y / 2)) + jitterY
+  pcall(function()
+   vim:SendMouseButtonEvent(cx,cy,0,true,game,1)
+   task.wait(math.random(5, 15) / 1000)
+   vim:SendMouseButtonEvent(cx,cy,0,false,game,1)
+  end)
+ end
+end
+
+-- ============================================================
+-- INSTANT REEL (MODO HÍBRIDO 2.5s + PAUSA DE 1s)
+-- ============================================================
+local function playHybridReel()
+ task.spawn(function()
+  Library:Notify("Dateko Hub", "Jogando a barra por 2.5s...", 2)
+  
+  -- 1. Inicia o minigame (avisa o servidor)
+  if ReelStart then
+   task.spawn(function()
+    pcall(function() 
+     if ReelStart:IsA("RemoteFunction") then ReelStart:InvokeServer()
+     else ReelStart:FireServer() end
+    end)
+   end)
+  end
+
+  local endTime = tick() + REEL_DELAY
+  
+  -- 2. Simula cliques na tela para enganar o anti-cheat
+  while tick() < endTime do
+   if vim then
+    pcall(function()
+     local cx = workspace.CurrentCamera.ViewportSize.X / 2
+     local cy = workspace.CurrentCamera.ViewportSize.Y / 2
+     -- Clica com variação para parecer humano
+     vim:SendMouseButtonEvent(cx + math.random(-15,15), cy + math.random(-15,15), 0, true, game, 1)
+     task.wait(0.05)
+     vim:SendMouseButtonEvent(cx + math.random(-15,15), cy + math.random(-15,15), 0, false, game, 1)
+    end)
+   end
+   task.wait(0.05) 
+  end
+  
+  -- 3. Dispara os remotes para garantir a captura
+  Library:Notify("Dateko Hub", "Enviando remote...", 1.5)
+  if ReelSpeed then
+   pcall(function() ReelSpeed:FireServer(999999) end)
+  end
+  
+  task.wait(0.1)
+  
+  if ReelFinish then
+   pcall(function() ReelFinish:FireServer() end)
+  end
+
+  -- ========================================================
+  -- AQUI ESTÁ A PAUSA PARA A TELA NÃO SUMIR RÁPIDO DEMAIS
+  -- ========================================================
+  task.wait(1.0) 
+  -- ========================================================
+
+  -- 4. Esconde a interface do jogo
+  local hideTime = tick() + 3.5
+  task.spawn(function()
+   while tick() < hideTime do
+    local pg = LP:FindFirstChild("PlayerGui")
+    if pg then
+     for _, gui in ipairs(pg:GetChildren()) do
+      if gui:IsA("ScreenGui") then
+       local n = gui.Name:lower()
+       local isSafe = n:find("obsidian") or n:find("dateko") or n:find("fisch") or n:find("inventory") or n:find("backpack") or n:find("chat") or n:find("update") or n:find("core")
+       if not isSafe then
+        local isMinigame = n:find("shake") or n:find("reel") or n:find("minigame") or n:find("barra") or n:find("fish") or n:find("nuke")
+        if isMinigame and gui.Enabled then 
+         gui.Enabled = false 
+        end
+       end
+      end
+     end
+    end
+    task.wait(0.05)
+   end
+   -- Restaura
+   local pg = LP:FindFirstChild("PlayerGui")
+   if pg then
+    for _, gui in ipairs(pg:GetChildren()) do
+     if gui:IsA("ScreenGui") then
+      local n = gui.Name:lower()
+      local isMinigame = n:find("shake") or n:find("reel") or n:find("minigame") or n:find("barra") or n:find("fish") or n:find("nuke")
+      if isMinigame and not gui.Enabled then gui.Enabled = true end
+     end
+    end
+   end
+   Library:Notify("Dateko Hub", "Finalizado.", 2)
+  end)
+ end)
+end
+
+-- ============================================================
+-- LOOP PRINCIPAL
+-- ============================================================
+local loopRunning=false
+local function startLoop()
+ if loopRunning then return end
+ loopRunning=true
+ task.spawn(function()
+  local lastClick=0
+  local clickDelay=1/rnd(SHAKE_MIN,SHAKE_MAX)
+  
+  local reelPlayed = false
+  local wasShakeVisible = false
+
+  while shakeOn or reelOn do
+   local now=tick()
+   local targetBtn=getBestShake()
+   local inGame=targetBtn~=nil
+
+   if inGame then
+    wasShakeVisible = true
+    reelPlayed = false
+   else
+    if wasShakeVisible and not reelPlayed then
+     reelPlayed = true
+     if reelOn then
+      playHybridReel()
+     end
+    end
+   end
+
+   if shakeOn and targetBtn and (now-lastClick)>=clickDelay then
+    lastClick=now
+    clickDelay=1/rnd(SHAKE_MIN,SHAKE_MAX)
+    doClick(targetBtn)
+   end
+
+   task.wait(0.02)
+  end
+  loopRunning=false
+ end)
+end
+
+-- ============================================================
+-- INTERFACE OBSIDIAN
+-- ============================================================
+local Window = Library:CreateWindow({
+    Title = "Dateko Hub",
+    Footer = "Fisch Edition",
+    NotifySide = "Right",
+    ShowCustomCursor = true,
 })
 
-local KillTab=Window:Tab({Title="Kill Aura",Icon="swords"})
-KillTab:Section({Title="Kill Aura"})
-KillTab:Toggle({Title="Kill Aura",Value=false,Callback=function(v) ka=v end})
-KillTab:Slider({Title="Attack Range",Value={Min=10,Max=150,Default=AR},Step=5,Callback=function(v) AR=v end})
-KillTab:Slider({Title="Attack Cooldown (s)",Value={Min=0.02,Max=0.2,Default=ACD},Step=0.01,Callback=function(v) ACD=v end})
-KillTab:Section({Title="Keybind"})
-KillTab:Keybind({Title="Toggle Kill Aura",Value="K",Callback=function() ka=not ka WindUI:Notify({Title="Kill Aura",Content=ka and "ON" or "OFF",Duration=2,Icon="swords"}) end})
+local Tabs = {
+    Teleporte = Window:AddTab("Teleporte", "map-pin"),
+    Pescar = Window:AddTab("Pescar", "fish"),
+}
 
-local FarmTab=Window:Tab({Title="Auto Farm",Icon="zap"})
-local function tog(v)
-    af=v
-    if v then Hov() NCstart() else StopH() NCstop() curQuest=nil end
-    WindUI:Notify({Title="Auto Farm",Content=v and "ON (Noclip)" or "OFF",Duration=2,Icon="zap"})
-end
-FarmTab:Section({Title="Auto Farm"})
-FarmTab:Toggle({Title="Auto Farm (Quest → NPC → Kill)",Value=false,Callback=tog})
-FarmTab:Slider({Title="Fly Speed (studs/s)",Value={Min=50,Max=400,Default=SPD},Step=10,Callback=function(v) SPD=v end})
-FarmTab:Slider({Title="Hover Height (inimigos)",Value={Min=5,Max=20,Default=FH},Step=1,Callback=function(v) FH=v end})
-FarmTab:Slider({Title="Search Range (navegação)",Value={Min=200,Max=1500,Default=SR},Step=50,Callback=function(v) SR=v end})
-FarmTab:Section({Title="Keybind"})
-FarmTab:Keybind({Title="Toggle Auto Farm",Value="F",Callback=function() tog(not af) end})
+local TPGroup = Tabs.Teleporte:AddLeftGroupbox("Configurações")
 
-WindUI:Notify({Title="Karpa Hub",Content="Carregado com sucesso",Duration=3,Icon="check"})
+TPGroup:AddToggle("TPToggle", {
+    Text = "Ativar Teleporte",
+    Default = false,
+    Callback = function(state)
+        telOn = state
+        if state and sel then go(sel) end
+    end
+})
 
-pl.CharacterAdded:Connect(function(c)
-    ch=c hrp=c:WaitForChild("HumanoidRootPart") hum=c:WaitForChild("Humanoid")
-    occ={} aqC=nil curQuest=nil
-    if bp then bp:Destroy() bp=nil end
-    if af then task.wait(1) Hov() NCstart() EM() end
-end)
+TPGroup:AddButton({
+    Text = "Salvar Posição Atual",
+    Func = function()
+        local c = LP.Character
+        if c then
+            local r = c:FindFirstChild("HumanoidRootPart")
+            if r then
+                saved = r.Position
+                Library:Notify("Dateko Hub", "Posição Salva!", 2)
+            end
+        end
+    end
+})
+
+TPGroup:AddDropdown("AreaDropdown", {
+    Text = "Escolha a Área",
+    Values = areaNames,
+    Default = 1,
+    Callback = function(option)
+        sel = option
+        if telOn then go(option) end
+    end
+})
+
+TPGroup:AddButton({
+    Text = "Ir para Área Selecionada",
+    Func = function()
+        if telOn and sel then go(sel)
+        else Library:Notify("Dateko Hub", "Ative o Teleporte primeiro.", 2) end
+    end
+})
+
+local FishLeft = Tabs.Pescar:AddLeftGroupbox("Auto Pesca")
+
+FishLeft:AddToggle("AutoCast", {
+    Text = "Auto Cast",
+    Default = false,
+    Callback = function(state)
+        castOn = state
+        if state then task.spawn(castLoop) end
+    end
+})
+
+FishLeft:AddButton({
+    Text = "Equipar Vara",
+    Func = function()
+        local r = getRod()
+        if r then equip(r) else Library:Notify("Dateko Hub", "Nenhuma vara encontrada.", 2) end
+    end
+})
+
+FishLeft:AddButton({
+    Text = "Castar Agora",
+    Func = function()
+        local r = getRod()
+        if r then equip(r); task.wait(0.1) end
+        cast()
+    end
+})
+
+local FishRight = Tabs.Pescar:AddRightGroupbox("Minigame")
+
+FishRight:AddToggle("AutoShake", {
+    Text = "Auto Shake (Anti-Ban)",
+    Default = false,
+    Callback = function(state)
+        shakeOn = state
+        if state then startLoop() end
+    end
+})
+
+FishRight:AddToggle("InstantReel", {
+    Text = "Instant Catch (Híbrido 2.5s)",
+    Default = false,
+    Callback = function(state)
+        reelOn = state
+        if state then startLoop() end
+    end
+})
